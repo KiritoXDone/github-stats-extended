@@ -9,7 +9,6 @@ import {
 import { default as authenticate } from "./api/authenticate.js";
 import { default as deleteUser } from "./api/delete-user.js";
 import { default as downgrade } from "./api/downgrade.js";
-import { default as ghfindRefresh } from "./api/ghfind-refresh.js";
 import { default as repeatRecent } from "./api/repeat-recent.js";
 import { default as patInfo } from "./api/status/pat-info.js";
 import { default as statusUp } from "./api/status/up.js";
@@ -179,9 +178,6 @@ export default async (req, res) => {
       if (result.status !== "error - permanent") {
         await storeRequest(req);
       }
-      break;
-    case "/api/ghfind/refresh":
-      await ghfindRefresh(req, res);
       break;
     case "/api/wakatime-proxy":
       await wakatimeProxy(req, res);
