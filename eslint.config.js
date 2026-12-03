@@ -21,6 +21,10 @@ export default defineConfig(
     name: "Generated GraphQL types",
     ignores: ["packages/core/src/graphql/generated/**"],
   },
+  {
+    name: "Vendored GHFind sources",
+    ignores: ["apps/backend/vendor/ghfind/**"],
+  },
   js.configs.recommended,
 
   {

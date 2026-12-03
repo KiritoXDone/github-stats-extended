@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "ghfind-daily": {
+      "schedule": "0 12 * * *",
+      "timezone": "America/Los_Angeles",
+      "path": "/api/ghfind/refresh",
+      "requestMethod": "POST"
+    }
+  }
+}

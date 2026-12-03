@@ -9,7 +9,8 @@
       "ignore": ["src/graphql/generated/**"]
     },
     "apps/backend": {
-      "entry": ["api/*.js", "scripts/*.js"]
+      "entry": ["api/*.js", "scripts/*.js"],
+      "ignore": ["vendor/ghfind/**"]
     },
     "apps/frontend": {
       "entry": ["src/wakatime-override.ts"],
