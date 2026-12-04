@@ -305,6 +305,7 @@ export function mockCore() {
     retryer: vi.fn(),
     dateDiff: vi.fn(),
     api: vi.fn(),
+    ghfind: vi.fn(),
     gist: vi.fn(),
     pin: vi.fn(),
     topLangs: vi.fn(),

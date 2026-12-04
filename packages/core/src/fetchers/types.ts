@@ -134,3 +134,29 @@ export interface WakaTimeLang {
   text: string;
   percent: number;
 }
+
+export type GhfindDimensionKey =
+  | "account_maturity"
+  | "original_project_quality"
+  | "contribution_quality"
+  | "ecosystem_impact"
+  | "community_influence"
+  | "activity_authenticity";
+
+export interface GhfindDimension {
+  key: GhfindDimensionKey;
+  score: number;
+  grade: string;
+}
+
+export interface GhfindData {
+  username: string;
+  displayName: string;
+  score: number;
+  weeklyDelta: string | undefined;
+  tier: string;
+  rankSummary: string;
+  languages: Array<string>;
+  dimensions: Array<GhfindDimension>;
+  source: "api" | "svg";
+}

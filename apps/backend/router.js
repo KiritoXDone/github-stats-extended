@@ -1,5 +1,6 @@
 import {
   api,
+  ghfind,
   gist,
   pin,
   topLangs,
@@ -170,6 +171,27 @@ export default async (req, res) => {
           def: CACHE_TTL.WAKATIME_CARD.DEFAULT,
           min: CACHE_TTL.WAKATIME_CARD.MIN,
           max: CACHE_TTL.WAKATIME_CARD.MAX,
+        });
+        setCacheHeaders(res, cacheSeconds);
+      }
+      res.setHeader("Content-Type", "image/svg+xml");
+      res.end(result.content);
+      if (result.status !== "error - permanent") {
+        await storeRequest(req);
+      }
+      break;
+    case "/api/ghfind":
+      result =
+        getGuardResult(req.query, "username", req.query.username) ??
+        (await ghfind(req.query));
+      if (result.status === "error - temporary") {
+        setErrorCacheHeaders(res);
+      } else {
+        const cacheSeconds = resolveCacheSeconds({
+          requested: parseInt(req.query.cache_seconds, 10),
+          def: CACHE_TTL.GHFIND_CARD.DEFAULT,
+          min: CACHE_TTL.GHFIND_CARD.MIN,
+          max: CACHE_TTL.GHFIND_CARD.MAX,
         });
         setCacheHeaders(res, cacheSeconds);
       }
