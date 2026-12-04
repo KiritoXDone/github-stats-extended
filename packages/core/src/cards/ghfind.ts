@@ -440,10 +440,11 @@ const renderWideBody = (
   );
   const rankLine = rankParts.join(" · ");
 
-  const segLabelWidth = lang === "zh" ? 30 : 58;
+  const segLabelWidth = lang === "zh" ? 30 : 65;
   const segWidth = lang === "zh" ? 14 : 11;
   const segGap = 3;
-  const leftColStride = Math.floor((leftRightEdge - 25) / 2) + 4;
+  const leftColStride =
+    Math.floor((leftRightEdge - 25) / 2) + (lang === "zh" ? 4 : 8);
 
   const attribution = hideTitle
     ? ""
