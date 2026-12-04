@@ -51,7 +51,7 @@ describe("renderOverviewCard and overview API", () => {
     document.body.innerHTML = svg;
     expect(svg).toContain('width="762"');
     expect(svg).toContain('height="184"');
-    expect(svg).toContain('x1="368"');
+    expect(svg).toContain('x1="392"');
     expect(queryByTestId(document.body, "header")?.textContent).toBe(
       "KiritoXD's GitHub Overview",
     );

@@ -248,7 +248,7 @@ const renderModelsPane = ({
             const y = 52 + row * 21;
             const color = MODEL_COLORS[idx % MODEL_COLORS.length] ?? "#70a5fd";
             const pctStr = `${m.percentage.toFixed(1).replace(/\.0$/, "")}%`;
-            const label = `${truncateText(m.model, 17)} ${pctStr}`;
+            const label = `${truncateText(m.model, 15)} ${pctStr}`;
 
             return `
               <g data-testid="tokens-model-${idx}">
@@ -339,8 +339,8 @@ const renderWideBody = (
     hideCost: boolean;
   },
 ): string => {
-  const dividerX = Math.round(width * 0.483); // ~368 on 762px
-  const leftRightEdge = dividerX - 16;
+  const dividerX = Math.round(width * 0.514); // 392 on 762px — unified Bento spine
+  const leftRightEdge = dividerX - 18;
   const rightStartX = dividerX + 20;
   const rightAvailWidth = width - 25 - rightStartX;
 
@@ -398,11 +398,11 @@ const renderWideBody = (
         <text x="25" y="75" class="tok-caption">Input</text>
         <text x="25" y="93" class="tok-stat-val">${encodeHTML(formatCompactTokens(data.inputTokens))}</text>
 
-        <text x="136" y="75" class="tok-caption">Output</text>
-        <text x="136" y="93" class="tok-stat-val">${encodeHTML(formatCompactTokens(data.outputTokens))}</text>
+        <text x="144" y="75" class="tok-caption">Output</text>
+        <text x="144" y="93" class="tok-stat-val">${encodeHTML(formatCompactTokens(data.outputTokens))}</text>
 
-        <text x="247" y="75" class="tok-caption">Cache Read</text>
-        <text x="247" y="93" class="tok-stat-val">${encodeHTML(formatCompactTokens(data.cacheReadTokens))}</text>
+        <text x="263" y="75" class="tok-caption">Cache Read</text>
+        <text x="263" y="93" class="tok-stat-val">${encodeHTML(formatCompactTokens(data.cacheReadTokens))}</text>
       </g>
     </g>
 

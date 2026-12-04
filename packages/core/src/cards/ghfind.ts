@@ -422,8 +422,8 @@ const renderWideBody = (
     hideTitle: boolean;
   },
 ): string => {
-  const dividerX = Math.round(width * 0.483); // ~368 on 762px
-  const leftRightEdge = dividerX - 16;
+  const dividerX = Math.round(width * 0.514); // 392 on 762px — unified Bento spine
+  const leftRightEdge = dividerX - 18;
   const rightStartX = dividerX + 20;
   const rightAvailWidth = width - 25 - rightStartX;
 
@@ -440,11 +440,11 @@ const renderWideBody = (
   );
   const rankLine = rankParts.join(" · ");
 
-  const segLabelWidth = lang === "zh" ? 30 : 65;
-  const segWidth = lang === "zh" ? 14 : 11;
+  const segLabelWidth = lang === "zh" ? 30 : 66;
+  const segWidth = lang === "zh" ? 15 : 12;
   const segGap = 3;
   const leftColStride =
-    Math.floor((leftRightEdge - 25) / 2) + (lang === "zh" ? 4 : 8);
+    Math.floor((leftRightEdge - 25) / 2) + (lang === "zh" ? 4 : 6);
 
   const attribution = hideTitle
     ? ""

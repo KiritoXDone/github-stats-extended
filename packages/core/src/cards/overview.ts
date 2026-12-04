@@ -185,7 +185,7 @@ const renderStatsPane = (
     },
   ];
 
-  const valX = hideRank ? leftRightEdge : leftRightEdge - 116;
+  const valX = hideRank ? leftRightEdge : leftRightEdge - 118;
 
   const rowsSvg = items
     .map((item, idx) => {
@@ -210,7 +210,7 @@ const renderStatsPane = (
   const circumference = 2 * Math.PI * radius;
   const progress = clampValue(100 - stats.rank.percentile, 4, 100);
   const filled = (circumference * progress) / 100;
-  const ringCx = leftRightEdge - 46;
+  const ringCx = leftRightEdge - 48;
   const ringCy = 57;
 
   return `
@@ -369,8 +369,8 @@ const renderOverviewCard = (
       : DEFAULT_WIDTH;
   const height = DEFAULT_HEIGHT;
 
-  const dividerX = Math.round(width * 0.483); // 368 on 762px — aligned with ghfind & tokens
-  const leftRightEdge = dividerX - 16;
+  const dividerX = Math.round(width * 0.514); // 392 on 762px — aligned with ghfind & tokens
+  const leftRightEdge = dividerX - 18;
   const rightStartX = dividerX + 20;
   const rightAvailWidth = width - 25 - rightStartX;
 
