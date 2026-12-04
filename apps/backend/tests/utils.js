@@ -307,6 +307,7 @@ export function mockCore() {
     api: vi.fn(),
     ghfind: vi.fn(),
     gist: vi.fn(),
+    overview: vi.fn(),
     pin: vi.fn(),
     tokens: vi.fn(),
     topLangs: vi.fn(),
