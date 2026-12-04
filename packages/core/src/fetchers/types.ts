@@ -174,3 +174,28 @@ export interface GhfindData {
   prStats: GhfindPrStats | undefined;
   source: "api" | "svg";
 }
+
+export interface TokensModelUsage {
+  model: string;
+  tokens: number;
+  cost: number;
+  percentage: number;
+}
+
+export interface TokensData {
+  username: string;
+  displayName: string;
+  rank: number | null;
+  totalTokens: number;
+  totalCost: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  reasoningTokens: number;
+  activeDays: number;
+  sessionCount: number;
+  clients: Array<string>;
+  modelUsage: Array<TokensModelUsage>;
+  updatedAt: string | undefined;
+}

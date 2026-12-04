@@ -19,6 +19,9 @@ const SECONDARY_ERROR_MESSAGES = {
   WAKATIME_USER_NOT_FOUND: "Make sure you have a public WakaTime profile",
   GHFIND_USER_NOT_FOUND: "Make sure the GitHub account is rated on ghfind.com",
   GHFIND_ERROR: TRY_AGAIN_LATER,
+  TOKENS_USER_NOT_FOUND:
+    "Make sure the GitHub account has a public tokens.ci profile",
+  TOKENS_ERROR: TRY_AGAIN_LATER,
   INVALID_AFFILIATION: `Invalid owner affiliations. Valid values are: ${OWNER_AFFILIATIONS.join(
     ", ",
   )}`,
@@ -53,6 +56,8 @@ class CustomError extends Error {
   static WAKATIME_ERROR = "WAKATIME_ERROR";
   static GHFIND_USER_NOT_FOUND = "GHFIND_USER_NOT_FOUND";
   static GHFIND_ERROR = "GHFIND_ERROR";
+  static TOKENS_USER_NOT_FOUND = "TOKENS_USER_NOT_FOUND";
+  static TOKENS_ERROR = "TOKENS_ERROR";
   static INVALID_AFFILIATION = "INVALID_AFFILIATION";
 }
 

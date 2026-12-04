@@ -308,6 +308,7 @@ export function mockCore() {
     ghfind: vi.fn(),
     gist: vi.fn(),
     pin: vi.fn(),
+    tokens: vi.fn(),
     topLangs: vi.fn(),
     wakatime: vi.fn(),
     getConfig: vi.fn().mockReturnValue({}),

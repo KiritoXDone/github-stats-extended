@@ -3,6 +3,7 @@ import {
   ghfind,
   gist,
   pin,
+  tokens,
   topLangs,
   wakatime,
 } from "@stats-organization/github-readme-stats-core";
@@ -192,6 +193,27 @@ export default async (req, res) => {
           def: CACHE_TTL.GHFIND_CARD.DEFAULT,
           min: CACHE_TTL.GHFIND_CARD.MIN,
           max: CACHE_TTL.GHFIND_CARD.MAX,
+        });
+        setCacheHeaders(res, cacheSeconds);
+      }
+      res.setHeader("Content-Type", "image/svg+xml");
+      res.end(result.content);
+      if (result.status !== "error - permanent") {
+        await storeRequest(req);
+      }
+      break;
+    case "/api/tokens":
+      result =
+        getGuardResult(req.query, "username", req.query.username) ??
+        (await tokens(req.query));
+      if (result.status === "error - temporary") {
+        setErrorCacheHeaders(res);
+      } else {
+        const cacheSeconds = resolveCacheSeconds({
+          requested: parseInt(req.query.cache_seconds, 10),
+          def: CACHE_TTL.TOKENS_CARD.DEFAULT,
+          min: CACHE_TTL.TOKENS_CARD.MIN,
+          max: CACHE_TTL.TOKENS_CARD.MAX,
         });
         setCacheHeaders(res, cacheSeconds);
       }
