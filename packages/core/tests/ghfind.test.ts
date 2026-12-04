@@ -8,6 +8,7 @@ import { CustomError, MissingParamError } from "../src/common/error.js";
 import {
   fetchGhfindStats,
   parseGhfindRadarSvg,
+  parseGhfindScanPrStats,
   parseGhfindScoreJson,
 } from "../src/fetchers/ghfind.js";
 import type { GhfindData } from "../src/fetchers/types.js";
@@ -34,6 +35,22 @@ const SAMPLE_RADAR_SVG_ZH = `<?xml version="1.0" encoding="UTF-8"?>
 <text x="422" y="180">C++ · C · Kotlin</text>
 </svg>`;
 
+const SAMPLE_SCAN_JSON = {
+  metrics: {
+    username: "KiritoXDone",
+    merged_pr_count: 81,
+    impact_pr_count: 63,
+    core_impact_pr_count: 55,
+  },
+  impact_repos: [
+    { repo: "KiritoXDone/c001apk", stars: 99999, prs: 4 },
+    { repo: "jlcodes99/cockpit-tools", stars: 20946, prs: 2 },
+    { repo: "pingdotgg/t3code", stars: 88553, prs: 9 },
+    { repo: "getpaseo/paseo", stars: 26972, prs: 11 },
+    { repo: "shuaiplus/nodewarden", stars: 4430, prs: 1 },
+  ],
+};
+
 const SAMPLE_UNRATED_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="440" height="200">
 <text x="220" y="106">@unknown</text>
 <text x="220" y="128">Not yet rated</text>
@@ -55,6 +72,16 @@ const SAMPLE_DATA: GhfindData = {
     { key: "community_influence", score: 64, grade: "C" },
     { key: "activity_authenticity", score: 100, grade: "A" },
   ],
+  prStats: {
+    mergedPrCount: 81,
+    popularRepoPrCount: 63,
+    coreCodePercent: 87,
+    highStarRepos: [
+      { repo: "pingdotgg/t3code", stars: 88553, prs: 9 },
+      { repo: "getpaseo/paseo", stars: 26972, prs: 11 },
+      { repo: "jlcodes99/cockpit-tools", stars: 20946, prs: 2 },
+    ],
+  },
   source: "svg",
 };
 
@@ -80,6 +107,20 @@ describe("ghfind parsers", () => {
       { key: "community_influence", score: 64, grade: "C" },
       { key: "activity_authenticity", score: 100, grade: "A" },
     ]);
+  });
+
+  it("parses PR impact stats from /api/scan JSON, excluding self repos and sorting by stars", () => {
+    const prStats = parseGhfindScanPrStats(SAMPLE_SCAN_JSON, "kiritoxdone");
+    expect(prStats).toEqual({
+      mergedPrCount: 81,
+      popularRepoPrCount: 63,
+      coreCodePercent: 87,
+      highStarRepos: [
+        { repo: "pingdotgg/t3code", stars: 88553, prs: 9 },
+        { repo: "getpaseo/paseo", stars: 26972, prs: 11 },
+        { repo: "jlcodes99/cockpit-tools", stars: 20946, prs: 2 },
+      ],
+    });
   });
 
   it("throws GHFIND_USER_NOT_FOUND for unrated placeholder SVG", () => {
@@ -129,7 +170,11 @@ describe("fetchGhfindStats", () => {
     );
   });
 
-  it("uses JSON score API when available", async () => {
+  it("uses JSON score API and attaches scan PR stats when available", async () => {
+    nock("https://ghfind.com")
+      .get("/api/scan")
+      .query({ username: "kiritoxdone" })
+      .reply(200, SAMPLE_SCAN_JSON);
     nock("https://ghfind.com")
       .get("/api/score/kiritoxdone")
       .reply(200, {
@@ -154,9 +199,15 @@ describe("fetchGhfindStats", () => {
     expect(data.source).toBe("api");
     expect(data.score).toBe(86);
     expect(data.tier).toBe("Body Integ.");
+    expect(data.prStats?.mergedPrCount).toBe(81);
+    expect(data.prStats?.highStarRepos[0]?.repo).toBe("pingdotgg/t3code");
   });
 
-  it("falls back to radar SVG when /api/score is Cloudflare-challenged (403)", async () => {
+  it("falls back to radar SVG when /api/score is Cloudflare-challenged (403) and keeps scan PR stats", async () => {
+    nock("https://ghfind.com")
+      .get("/api/scan")
+      .query({ username: "kiritoxdone" })
+      .reply(200, SAMPLE_SCAN_JSON);
     nock("https://ghfind.com")
       .get("/api/score/kiritoxdone")
       .reply(403, "<html><title>Just a moment...</title></html>", {
@@ -176,29 +227,26 @@ describe("fetchGhfindStats", () => {
     expect(data.source).toBe("svg");
     expect(data.score).toBe(86);
     expect(data.tier).toBe("合体");
+    expect(data.prStats?.mergedPrCount).toBe(81);
   });
 });
 
 describe("renderGhfindCard and ghfind API", () => {
-  it("renders wide hero card with bio, theme colors, and no cringe tier subtitle", () => {
+  it("renders wide card with mini segmented bars on left and PR impact pills on right", () => {
     const svg = renderGhfindCard(SAMPLE_DATA, {
       theme: "tokyonight",
       hide_border: true,
       locale: "zh",
-      bio: "Android / Agent 爱好者",
-      custom_title: "About Me · KiritoXD",
+      custom_title: "KiritoXD's GitHub Score",
     });
 
     document.body.innerHTML = svg;
     expect(svg).toContain('width="762"');
-    expect(svg).toContain('height="156"');
+    expect(svg).toContain('height="202"');
     expect(svg).toContain("#1a1b27");
     expect(svg).toContain('stroke-opacity="0"');
     expect(queryByTestId(document.body, "header")?.textContent).toBe(
-      "About Me · KiritoXD",
-    );
-    expect(queryByTestId(document.body, "ghfind-bio")?.textContent).toBe(
-      "Android / Agent 爱好者",
+      "KiritoXD's GitHub Score",
     );
     expect(queryByTestId(document.body, "ghfind-score")?.textContent).toBe(
       "Lv.86",
@@ -208,7 +256,19 @@ describe("renderGhfindCard and ghfind API", () => {
     );
     expect(
       queryByTestId(document.body, "ghfind-dim-account_maturity")?.textContent,
-    ).toContain("账号成熟");
+    ).toContain("成熟");
+    expect(queryByTestId(document.body, "ghfind-pr-count")?.textContent).toBe(
+      "81",
+    );
+    expect(queryByTestId(document.body, "ghfind-pr-summary")?.textContent).toBe(
+      "63 into popular repos · 87% core code",
+    );
+    expect(
+      queryByTestId(document.body, "ghfind-pr-repo-0")?.textContent,
+    ).toContain("pingdotgg/t3code");
+    expect(
+      queryByTestId(document.body, "ghfind-pr-repo-0")?.textContent,
+    ).toContain("89k");
     expect(document.body.textContent).not.toContain("顶级开发者");
   });
 
@@ -222,7 +282,7 @@ describe("renderGhfindCard and ghfind API", () => {
     expect(svg).toContain('width="440"');
     expect(svg).toContain('height="195"');
     expect(svg).not.toContain("<script>");
-    expect(queryByTestId(document.body, "ghfind-bio")?.textContent).toBe(
+    expect(queryByTestId(document.body, "ghfind-rank")?.textContent).toContain(
       "<script>alert(1)</script> & Android",
     );
   });
@@ -248,6 +308,10 @@ describe("renderGhfindCard and ghfind API", () => {
 
   it("renders card end-to-end via ghfind api handler", async () => {
     nock("https://ghfind.com")
+      .get("/api/scan")
+      .query({ username: "kiritoxdone" })
+      .reply(200, SAMPLE_SCAN_JSON);
+    nock("https://ghfind.com")
       .get("/api/score/kiritoxdone")
       .reply(403, "<html>Just a moment</html>");
     nock("https://ghfind.com")
@@ -257,7 +321,7 @@ describe("renderGhfindCard and ghfind API", () => {
 
     const result = await ghfind({
       username: "kiritoxdone",
-      bio: "Android / Agent 爱好者",
+      custom_title: "KiritoXD's GitHub Score",
       theme: "tokyonight",
       hide_border: "true",
       locale: "zh",
@@ -265,11 +329,11 @@ describe("renderGhfindCard and ghfind API", () => {
 
     expect(result.status).toBe("success");
     document.body.innerHTML = result.content;
-    expect(queryByTestId(document.body, "ghfind-bio")?.textContent).toBe(
-      "Android / Agent 爱好者",
-    );
     expect(queryByTestId(document.body, "ghfind-score")?.textContent).toBe(
       "Lv.86",
+    );
+    expect(queryByTestId(document.body, "ghfind-pr-count")?.textContent).toBe(
+      "81",
     );
   });
 });

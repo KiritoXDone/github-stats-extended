@@ -8,6 +8,8 @@ import type {
   GhfindData,
   GhfindDimension,
   GhfindDimensionKey,
+  GhfindImpactRepo,
+  GhfindPrStats,
 } from "../fetchers/types.js";
 
 import type { CardOptions, CommonCardOptions } from "./options.js";
@@ -26,49 +28,91 @@ interface GhfindCardOptions extends CommonCardOptions {
 }
 
 const WIDE_DEFAULT_WIDTH = 762;
-const WIDE_MIN_WIDTH = 640;
-const WIDE_HEIGHT = 156;
+const WIDE_MIN_WIDTH = 660;
+const WIDE_HEIGHT = 202;
 
 const COMPACT_DEFAULT_WIDTH = 440;
 const COMPACT_MIN_WIDTH = 360;
 const COMPACT_HEIGHT = 195;
 
 const MAX_BIO_LENGTH = 64;
+const SEGMENT_COUNT = 6;
 
-const DIMENSION_LABELS: Record<
+const MEDAL_COLORS = ["#f5b83d", "#b8c4d4", "#d48852"] as const;
+
+const SHORT_DIMENSION_LABELS: Record<
   "zh" | "en",
   Record<GhfindDimensionKey, string>
 > = {
   zh: {
-    account_maturity: "账号成熟",
-    original_project_quality: "原创质量",
-    contribution_quality: "贡献质量",
-    ecosystem_impact: "生态影响",
-    community_influence: "社区影响",
-    activity_authenticity: "活跃真实",
+    account_maturity: "成熟",
+    original_project_quality: "原创",
+    contribution_quality: "贡献",
+    ecosystem_impact: "生态",
+    community_influence: "社区",
+    activity_authenticity: "真实",
   },
   en: {
     account_maturity: "Maturity",
-    original_project_quality: "Originality",
+    original_project_quality: "Original",
     contribution_quality: "Contribs",
     ecosystem_impact: "Ecosystem",
     community_influence: "Community",
-    activity_authenticity: "Authenticity",
+    activity_authenticity: "Authentic",
   },
 };
 
 /**
- * Estimates visual pill width for short CJK or ASCII badge labels.
+ * Estimates visual pixel width for mixed ASCII / CJK text.
+ *
+ * @param text Plain string.
+ * @param asciiPx Approximate width per ASCII char.
+ * @param cjkPx Approximate width per CJK char.
+ * @returns Estimated pixel width.
+ */
+const estimateTextWidth = (
+  text: string,
+  asciiPx: number,
+  cjkPx: number,
+): number => {
+  let units = 0;
+  for (const ch of text) {
+    if (/[\u3000-\u9fff\uff00-\uffef]/.test(ch)) {
+      units += cjkPx;
+    } else if (/[ijlI1tf.,/:-]/.test(ch)) {
+      units += asciiPx * 0.65;
+    } else if (/[A-ZMWmw@]/.test(ch)) {
+      units += asciiPx * 1.15;
+    } else {
+      units += asciiPx;
+    }
+  }
+  return Math.round(units);
+};
+
+/**
+ * Estimates pill width for short badge labels.
  *
  * @param text Plain label text.
  * @returns Pixel width for pill rectangle.
  */
-const estimatePillWidth = (text: string): number => {
-  let units = 0;
-  for (const ch of text) {
-    units += /[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? 11.5 : 6.8;
+const estimatePillWidth = (text: string): number =>
+  Math.max(40, estimateTextWidth(text, 6.8, 11.5) + 18);
+
+/**
+ * Formats repository star counts compactly (e.g. `88553` -> `89k`, `1156` -> `1.2k`).
+ *
+ * @param stars Star count.
+ * @returns Formatted label.
+ */
+const formatCompactStars = (stars: number): string => {
+  if (stars >= 10_000) {
+    return `${Math.round(stars / 1000)}k`;
   }
-  return Math.max(38, Math.round(units + 18));
+  if (stars >= 1000) {
+    return `${(stars / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+  }
+  return String(stars);
 };
 
 /**
@@ -93,126 +137,87 @@ const truncateText = (text: string, maxLen: number): string => {
  * @returns CSS stylesheet fragment.
  */
 const buildStyles = (colors: CardColors): string => `
-  .ghf-bio {
-    font: 600 13.5px 'Segoe UI', Ubuntu, 'PingFang SC', 'Microsoft YaHei', Sans-Serif;
+  .ghf-hero-score {
+    font: 800 30px 'Segoe UI', Ubuntu, Sans-Serif;
+    fill: ${colors.titleColor};
+    letter-spacing: -0.6px;
+  }
+  .ghf-hero-pr {
+    font: 800 30px 'Segoe UI', Ubuntu, Sans-Serif;
+    fill: ${colors.iconColor};
+    letter-spacing: -0.6px;
+  }
+  .ghf-hero-unit {
+    font: 500 13px 'Segoe UI', Ubuntu, 'PingFang SC', 'Microsoft YaHei', Sans-Serif;
     fill: ${colors.textColor};
+    opacity: 0.85;
+  }
+  .ghf-score-delta {
+    font: 700 11px 'Segoe UI', Ubuntu, 'PingFang SC', Sans-Serif;
+    fill: ${colors.iconColor};
   }
   .ghf-meta {
-    font: 500 11.5px 'Segoe UI', Ubuntu, 'PingFang SC', 'Microsoft YaHei', Sans-Serif;
+    font: 500 11px 'Segoe UI', Ubuntu, 'PingFang SC', 'Microsoft YaHei', Sans-Serif;
     fill: ${colors.textColor};
-    opacity: 0.9;
+    opacity: 0.86;
   }
-  .ghf-sub {
-    font: 400 11px 'Segoe UI', Ubuntu, 'PingFang SC', 'Microsoft YaHei', Sans-Serif;
+  .ghf-caption {
+    font: 500 10.5px 'Segoe UI', Ubuntu, 'PingFang SC', 'Microsoft YaHei', Sans-Serif;
     fill: ${colors.textColor};
-    opacity: 0.68;
+    opacity: 0.62;
   }
   .ghf-attribution {
     font: 500 11px 'Segoe UI', Ubuntu, Sans-Serif;
     fill: ${colors.textColor};
     opacity: 0.55;
   }
-  .ghf-score-value {
-    font: 800 17.5px 'Segoe UI', Ubuntu, Sans-Serif;
-    fill: ${colors.titleColor};
-  }
-  .ghf-score-delta {
-    font: 700 10px 'Segoe UI', Ubuntu, 'PingFang SC', Sans-Serif;
-    fill: ${colors.iconColor};
-  }
   .ghf-tier-bg {
     fill: ${colors.iconColor};
-    fill-opacity: 0.16;
+    fill-opacity: 0.18;
   }
   .ghf-tier-text {
     font: 700 11px 'Segoe UI', Ubuntu, 'PingFang SC', 'Microsoft YaHei', Sans-Serif;
     fill: ${colors.iconColor};
-  }
-  .ghf-ring-track {
-    stroke: ${colors.ringColor};
-    stroke-opacity: 0.2;
-    fill: none;
-  }
-  .ghf-ring-progress {
-    stroke: ${colors.ringColor};
-    fill: none;
-    stroke-linecap: round;
   }
   .ghf-divider {
     stroke: ${colors.textColor};
     stroke-opacity: 0.14;
   }
   .ghf-dim-label {
-    font: 600 11.5px 'Segoe UI', Ubuntu, 'PingFang SC', 'Microsoft YaHei', Sans-Serif;
+    font: 600 10.5px 'Segoe UI', Ubuntu, 'PingFang SC', 'Microsoft YaHei', Sans-Serif;
     fill: ${colors.textColor};
+    opacity: 0.85;
   }
-  .ghf-bar-track {
-    fill: ${colors.textColor};
-    fill-opacity: 0.14;
-  }
-  .ghf-bar-primary {
-    fill: ${colors.ringColor};
-  }
-  .ghf-bar-accent {
+  .ghf-seg-filled {
     fill: ${colors.iconColor};
   }
-  .ghf-grade {
-    font: 700 11px 'Segoe UI', Ubuntu, Sans-Serif;
+  .ghf-seg-empty {
     fill: ${colors.textColor};
-    opacity: 0.78;
+    fill-opacity: 0.16;
+  }
+  .ghf-pill-bg {
+    fill: ${colors.textColor};
+    fill-opacity: 0.07;
+    stroke: ${colors.textColor};
+    stroke-opacity: 0.18;
+  }
+  .ghf-pill-repo {
+    font: 700 10.5px 'Segoe UI', Ubuntu, Sans-Serif;
+    fill: ${colors.titleColor};
+  }
+  .ghf-pill-stars {
+    font: 600 10.5px 'Segoe UI', Ubuntu, Sans-Serif;
+    fill: ${colors.textColor};
+    opacity: 0.88;
+  }
+  .ghf-medal-num {
+    font: 800 8.5px 'Segoe UI', Ubuntu, Sans-Serif;
+    fill: #0e1628;
   }
 `;
 
 /**
- * Renders the circular Lv.score indicator matching the stats card rank ring style.
- *
- * @param props Ring arguments.
- * @param props.cx Center X coordinate.
- * @param props.cy Center Y coordinate.
- * @param props.radius Ring radius.
- * @param props.score Numeric score (0-100).
- * @param props.weeklyDelta Optional weekly delta label.
- * @returns SVG markup fragment.
- */
-const renderScoreRing = ({
-  cx,
-  cy,
-  radius,
-  score,
-  weeklyDelta,
-}: {
-  cx: number;
-  cy: number;
-  radius: number;
-  score: number;
-  weeklyDelta: string | undefined;
-}): string => {
-  const circumference = 2 * Math.PI * radius;
-  const filled = (circumference * clampValue(score, 0, 100)) / 100;
-  const valueY = weeklyDelta ? 2 : 6;
-
-  return `
-    <g transform="translate(${cx}, ${cy})" data-testid="ghfind-score-ring">
-      <circle r="${radius}" class="ghf-ring-track" stroke-width="5.5" />
-      <circle
-        r="${radius}"
-        class="ghf-ring-progress"
-        stroke-width="5.5"
-        stroke-dasharray="${filled.toFixed(1)} ${circumference.toFixed(1)}"
-        transform="rotate(-90)"
-      />
-      <text x="0" y="${valueY}" text-anchor="middle" class="ghf-score-value" data-testid="ghfind-score">Lv.${score}</text>
-      ${
-        weeklyDelta
-          ? `<text x="0" y="17" text-anchor="middle" class="ghf-score-delta">${encodeHTML(weeklyDelta)}</text>`
-          : ""
-      }
-    </g>
-  `;
-};
-
-/**
- * Renders the 2x3 six-dimension bar grid.
+ * Renders the 2x3 six-segment block bars matching the ghfind mini `bars` card.
  *
  * @param props Grid arguments.
  * @param props.dimensions Six ghfind dimensions.
@@ -222,10 +227,11 @@ const renderScoreRing = ({
  * @param props.colStride Horizontal distance between columns.
  * @param props.rowGap Vertical distance between rows.
  * @param props.labelWidth Reserved width for dimension label.
- * @param props.barWidth Progress bar width.
+ * @param props.segWidth Single segment block width.
+ * @param props.segGap Gap between segment blocks.
  * @returns SVG markup fragment.
  */
-const renderDimensionsGrid = ({
+const renderSegmentedBars = ({
   dimensions,
   lang,
   startX,
@@ -233,7 +239,8 @@ const renderDimensionsGrid = ({
   colStride,
   rowGap,
   labelWidth,
-  barWidth,
+  segWidth,
+  segGap,
 }: {
   dimensions: Array<GhfindDimension>;
   lang: "zh" | "en";
@@ -242,9 +249,12 @@ const renderDimensionsGrid = ({
   colStride: number;
   rowGap: number;
   labelWidth: number;
-  barWidth: number;
+  segWidth: number;
+  segGap: number;
 }): string => {
-  const labels = DIMENSION_LABELS[lang];
+  const labels = SHORT_DIMENSION_LABELS[lang];
+  const segStep = segWidth + segGap;
+
   return dimensions
     .slice(0, 6)
     .map((dim, index) => {
@@ -252,19 +262,20 @@ const renderDimensionsGrid = ({
       const row = Math.floor(index / 2);
       const x = startX + col * colStride;
       const y = startY + row * rowGap;
-      const fillWidth = Math.max(
-        4,
-        Math.round((barWidth * clampValue(dim.score, 0, 100)) / 100),
+      const filledCount = Math.round(
+        (clampValue(dim.score, 0, 100) / 100) * SEGMENT_COUNT,
       );
-      const barClass = col === 0 ? "ghf-bar-primary" : "ghf-bar-accent";
       const label = labels[dim.key];
+
+      const segments = Array.from({ length: SEGMENT_COUNT }, (_, segIdx) => {
+        const cls = segIdx < filledCount ? "ghf-seg-filled" : "ghf-seg-empty";
+        return `<rect x="${x + labelWidth + segIdx * segStep}" y="${y - 7.5}" width="${segWidth}" height="7" rx="1.5" class="${cls}" />`;
+      }).join("");
 
       return `
         <g data-testid="ghfind-dim-${dim.key}">
           <text x="${x}" y="${y}" class="ghf-dim-label">${encodeHTML(label)}</text>
-          <rect x="${x + labelWidth}" y="${y - 8}" width="${barWidth}" height="7" rx="3.5" class="ghf-bar-track" />
-          <rect x="${x + labelWidth}" y="${y - 8}" width="${fillWidth}" height="7" rx="3.5" class="${barClass}" />
-          <text x="${x + labelWidth + barWidth + 8}" y="${y}" class="ghf-grade">${encodeHTML(dim.grade)}</text>
+          ${segments}
         </g>
       `;
     })
@@ -272,7 +283,122 @@ const renderDimensionsGrid = ({
 };
 
 /**
- * Renders the wide Bento-hero body layout (default 762x156, aligned with Stats + Top Langs row).
+ * Renders the wrapped medal pills for top high-star repositories.
+ *
+ * @param repos Top external repositories merged into (up to 3).
+ * @param startX Left edge of pill region.
+ * @param startY Top edge of row 1.
+ * @param maxWidth Available horizontal width.
+ * @returns SVG markup fragment.
+ */
+const renderRepoPills = (
+  repos: Array<GhfindImpactRepo>,
+  startX: number,
+  startY: number,
+  maxWidth: number,
+): string => {
+  const pillHeight = 22;
+  const gapX = 6;
+  const gapY = 6;
+
+  let curX = startX;
+  let curY = startY;
+  let rowIndex = 0;
+
+  return repos
+    .slice(0, 3)
+    .map((item, idx) => {
+      const repoLabel = truncateText(item.repo, 26);
+      const starLabel = formatCompactStars(item.stars);
+      const repoWidth = estimateTextWidth(repoLabel, 6.0, 10);
+      const starWidth = estimateTextWidth(starLabel, 6.2, 10);
+      const pillWidth = Math.min(
+        maxWidth,
+        24 + repoWidth + 18 + starWidth + 10,
+      );
+
+      if (curX > startX && curX + pillWidth > startX + maxWidth) {
+        curX = startX;
+        rowIndex += 1;
+        curY = startY + rowIndex * (pillHeight + gapY);
+      }
+
+      const x = curX;
+      const y = curY;
+      curX += pillWidth + gapX;
+
+      const medalColor = MEDAL_COLORS[idx] ?? MEDAL_COLORS[2];
+      const starX = x + 24 + repoWidth + 5;
+      const starTextX = starX + 13;
+
+      return `
+        <g data-testid="ghfind-pr-repo-${idx}">
+          <rect x="${x}" y="${y}" width="${pillWidth}" height="${pillHeight}" rx="11" class="ghf-pill-bg" stroke-width="1" />
+          <circle cx="${x + 12}" cy="${y + 11}" r="6.2" fill="${medalColor}" />
+          <text x="${x + 12}" y="${y + 14}" text-anchor="middle" class="ghf-medal-num">${idx + 1}</text>
+          <text x="${x + 23}" y="${y + 14.5}" class="ghf-pill-repo">${encodeHTML(repoLabel)}</text>
+          <path
+            d="M5.5 0.6l1.45 2.94 3.25.47-2.35 2.29.56 3.23L5.5 8l-2.91 1.53.56-3.23L.8 4.01l3.25-.47z"
+            fill="#f5b83d"
+            transform="translate(${starX}, ${y + 5.6})"
+          />
+          <text x="${starTextX}" y="${y + 14.5}" class="ghf-pill-stars">${encodeHTML(starLabel)}</text>
+        </g>
+      `;
+    })
+    .join("");
+};
+
+/**
+ * Renders the right half featuring merged PR impact stats (matching ghfind `variant=pr`).
+ *
+ * @param prStats Parsed PR impact stats.
+ * @param startX Left edge of right half.
+ * @param availWidth Available horizontal width.
+ * @returns SVG markup fragment.
+ */
+const renderPrImpactSection = (
+  prStats: GhfindPrStats,
+  startX: number,
+  availWidth: number,
+): string => {
+  const countStr = String(prStats.mergedPrCount);
+  const countWidth = Math.max(24, countStr.length * 18.5);
+  const unitX = startX + countWidth + 8;
+
+  const detailParts: Array<string> = [];
+  if (prStats.popularRepoPrCount > 0) {
+    detailParts.push(`${prStats.popularRepoPrCount} into popular repos`);
+  }
+  if (prStats.coreCodePercent !== null) {
+    detailParts.push(`${prStats.coreCodePercent}% core code`);
+  }
+  const detailLine = detailParts.join(" · ");
+
+  return `
+    <g data-testid="ghfind-pr-section">
+      <text x="${startX}" y="27" class="ghf-hero-pr" data-testid="ghfind-pr-count">${encodeHTML(countStr)}</text>
+      <text x="${unitX}" y="27" class="ghf-hero-unit">merged PRs</text>
+      ${
+        detailLine
+          ? `<text x="${startX}" y="48" class="ghf-meta" data-testid="ghfind-pr-summary">${encodeHTML(detailLine)}</text>`
+          : ""
+      }
+      ${
+        prStats.highStarRepos.length > 0
+          ? `
+            <text x="${startX}" y="68" class="ghf-caption">Landed in high-star projects</text>
+            ${renderRepoPills(prStats.highStarRepos, startX, 77, availWidth)}
+          `
+          : ""
+      }
+    </g>
+  `;
+};
+
+/**
+ * Renders the wide Bento-hero body layout:
+ * Left half = ghfind mini `bars` layout; Right half = ghfind `variant=pr` impact layout.
  *
  * @param data Fetched ghfind data.
  * @param config Layout configuration.
@@ -280,7 +406,6 @@ const renderDimensionsGrid = ({
  * @param config.lang Display language.
  * @param config.bio Optional custom About Me bio.
  * @param config.hideTitle Whether the card title is hidden.
- * @param config.hideLanguages Whether to hide the top languages line.
  * @returns Sanitized SVG body fragment.
  */
 const renderWideBody = (
@@ -290,61 +415,61 @@ const renderWideBody = (
     lang,
     bio,
     hideTitle,
-    hideLanguages,
   }: {
     width: number;
     lang: "zh" | "en";
     bio: string;
     hideTitle: boolean;
-    hideLanguages: boolean;
   },
 ): string => {
-  const dividerX = Math.round(width * 0.467); // ~356 on 762px
-  const rightStartX = dividerX + 18;
-  const rightAvail = width - 25 - rightStartX;
-  const colGap = 18;
-  const colWidth = Math.floor((rightAvail - colGap) / 2);
-  const labelWidth = lang === "zh" ? 54 : 68;
-  const gradeWidth = 18;
-  const barWidth = Math.max(48, colWidth - labelWidth - gradeWidth);
+  const dividerX = Math.round(width * 0.483); // ~368 on 762px
+  const leftRightEdge = dividerX - 16;
+  const rightStartX = dividerX + 20;
+  const rightAvailWidth = width - 25 - rightStartX;
+
+  const lvText = `Lv.${data.score}`;
+  const lvWidth = Math.round(lvText.length * 16.5);
+  const deltaX = 25 + lvWidth + 8;
+
+  const pillWidth = data.tier ? estimatePillWidth(data.tier) : 0;
+  const pillX = leftRightEdge - pillWidth;
 
   const cleanBio = bio ? truncateText(bio, MAX_BIO_LENGTH) : "";
-  const pillWidth = data.tier ? estimatePillWidth(data.tier) : 0;
+  const rankParts = [cleanBio || `@${data.username}`, data.rankSummary].filter(
+    Boolean,
+  );
+  const rankLine = rankParts.join(" · ");
 
-  let identityRows: string;
-  if (cleanBio) {
-    const rankX = data.tier ? 114 + pillWidth + 8 : 114;
-    const subParts: Array<string> = [`@${data.username}`];
-    if (!hideLanguages && data.languages.length > 0) {
-      subParts.push(data.languages.join(" · "));
-    }
-    identityRows = `
-      <text x="114" y="21" class="ghf-bio" data-testid="ghfind-bio">${encodeHTML(cleanBio)}</text>
-      ${
-        data.tier
-          ? `
-            <rect x="114" y="34" width="${pillWidth}" height="20" rx="10" class="ghf-tier-bg" />
-            <text x="${114 + pillWidth / 2}" y="48" text-anchor="middle" class="ghf-tier-text" data-testid="ghfind-tier">${encodeHTML(data.tier)}</text>
-          `
-          : ""
-      }
-      ${
-        data.rankSummary
-          ? `<text x="${rankX}" y="48" class="ghf-meta" data-testid="ghfind-rank">${encodeHTML(data.rankSummary)}</text>`
-          : ""
-      }
-      <text x="114" y="72" class="ghf-sub">${encodeHTML(subParts.join("  ·  "))}</text>
+  const segLabelWidth = lang === "zh" ? 30 : 58;
+  const segWidth = lang === "zh" ? 14 : 11;
+  const segGap = 3;
+  const leftColStride = Math.floor((leftRightEdge - 25) / 2) + 4;
+
+  const attribution = hideTitle
+    ? ""
+    : `<text x="${width - 25}" y="-21" text-anchor="end" class="ghf-attribution">ghfind.com</text>`;
+
+  const rightSection = data.prStats
+    ? renderPrImpactSection(data.prStats, rightStartX, rightAvailWidth)
+    : `
+      <g data-testid="ghfind-fallback-right">
+        <text x="${rightStartX}" y="27" class="ghf-hero-unit">${
+          data.languages.length > 0
+            ? encodeHTML(data.languages.join(" · "))
+            : encodeHTML(`@${data.username}`)
+        }</text>
+      </g>
     `;
-  } else {
-    const handleText = `@${data.username}`;
-    const handleWidth = Math.round(handleText.length * 8.2);
-    const pillX = 114 + handleWidth + 8;
-    const langLine =
-      !hideLanguages && data.languages.length > 0
-        ? data.languages.join(" · ")
-        : "";
-    identityRows = `
-      <text x="114" y="21" class="ghf-bio" data-testid="ghfind-bio">${encodeHTML(handleText)}</text>
+
+  return `
+    ${attribution}
+    <g data-testid="ghfind-score-section">
+      <text x="25" y="27" class="ghf-hero-score" data-testid="ghfind-score">${encodeHTML(lvText)}</text>
+      ${
+        data.weeklyDelta
+          ? `<text x="${deltaX}" y="27" class="ghf-score-delta">${encodeHTML(data.weeklyDelta)}</text>`
+          : ""
+      }
       ${
         data.tier
           ? `
@@ -353,54 +478,28 @@ const renderWideBody = (
           `
           : ""
       }
-      ${
-        data.rankSummary
-          ? `<text x="114" y="48" class="ghf-meta" data-testid="ghfind-rank">${encodeHTML(data.rankSummary)}</text>`
-          : ""
-      }
-      ${
-        langLine
-          ? `<text x="114" y="72" class="ghf-sub">${encodeHTML(langLine)}</text>`
-          : ""
-      }
-    `;
-  }
-
-  const attribution = hideTitle
-    ? ""
-    : `<text x="${width - 25}" y="-21" text-anchor="end" class="ghf-attribution">ghfind.com</text>`;
-
-  return `
-    ${attribution}
-    ${renderScoreRing({
-      cx: 63,
-      cy: 45,
-      radius: 33,
-      score: data.score,
-      weeklyDelta: data.weeklyDelta,
-    })}
-
-    <g data-testid="ghfind-identity">
-      ${identityRows}
+      <text x="25" y="48" class="ghf-meta" data-testid="ghfind-rank">${encodeHTML(rankLine)}</text>
+      ${renderSegmentedBars({
+        dimensions: data.dimensions,
+        lang,
+        startX: 25,
+        startY: 79,
+        colStride: leftColStride,
+        rowGap: 22,
+        labelWidth: segLabelWidth,
+        segWidth,
+        segGap,
+      })}
     </g>
 
-    <line x1="${dividerX}" y1="6" x2="${dividerX}" y2="80" class="ghf-divider" stroke-width="1" />
+    <line x1="${dividerX}" y1="4" x2="${dividerX}" y2="128" class="ghf-divider" stroke-width="1" />
 
-    ${renderDimensionsGrid({
-      dimensions: data.dimensions,
-      lang,
-      startX: rightStartX,
-      startY: 21,
-      colStride: colWidth + colGap,
-      rowGap: 26,
-      labelWidth,
-      barWidth,
-    })}
+    ${rightSection}
   `;
 };
 
 /**
- * Renders the compact card body layout (default 440x195).
+ * Renders the compact card body layout (default 440x195, mini `bars` style).
  *
  * @param data Fetched ghfind data.
  * @param config Layout configuration.
@@ -424,16 +523,21 @@ const renderCompactBody = (
     hideTitle: boolean;
   },
 ): string => {
-  const cleanBio = bio ? truncateText(bio, 42) : "";
-  const primaryLine = cleanBio || `@${data.username}`;
-  const pillWidth = data.tier ? estimatePillWidth(data.tier) : 0;
-  const rankX = data.tier ? 102 + pillWidth + 8 : 102;
+  const lvText = `Lv.${data.score}`;
+  const lvWidth = Math.round(lvText.length * 16.5);
+  const deltaX = 25 + lvWidth + 8;
 
-  const contentWidth = width - 50;
-  const colGap = 16;
-  const colWidth = Math.floor((contentWidth - colGap) / 2);
-  const labelWidth = lang === "zh" ? 50 : 64;
-  const barWidth = Math.max(42, colWidth - labelWidth - 16);
+  const pillWidth = data.tier ? estimatePillWidth(data.tier) : 0;
+  const pillX = width - 25 - pillWidth;
+
+  const cleanBio = bio ? truncateText(bio, 42) : "";
+  const rankParts = [cleanBio || `@${data.username}`, data.rankSummary].filter(
+    Boolean,
+  );
+
+  const segLabelWidth = lang === "zh" ? 34 : 60;
+  const segWidth = lang === "zh" ? 15 : 12;
+  const colStride = Math.floor((width - 50) / 2) + 6;
 
   const attribution = hideTitle
     ? ""
@@ -441,43 +545,34 @@ const renderCompactBody = (
 
   return `
     ${attribution}
-    ${renderScoreRing({
-      cx: 56,
-      cy: 26,
-      radius: 26,
-      score: data.score,
-      weeklyDelta: data.weeklyDelta,
-    })}
-
-    <g data-testid="ghfind-identity">
-      <text x="102" y="18" class="ghf-bio" data-testid="ghfind-bio">${encodeHTML(primaryLine)}</text>
+    <g data-testid="ghfind-score-section">
+      <text x="25" y="25" class="ghf-hero-score" data-testid="ghfind-score">${encodeHTML(lvText)}</text>
+      ${
+        data.weeklyDelta
+          ? `<text x="${deltaX}" y="25" class="ghf-score-delta">${encodeHTML(data.weeklyDelta)}</text>`
+          : ""
+      }
       ${
         data.tier
           ? `
-            <rect x="102" y="28" width="${pillWidth}" height="18" rx="9" class="ghf-tier-bg" />
-            <text x="${102 + pillWidth / 2}" y="41" text-anchor="middle" class="ghf-tier-text" data-testid="ghfind-tier">${encodeHTML(data.tier)}</text>
+            <rect x="${pillX}" y="5" width="${pillWidth}" height="20" rx="10" class="ghf-tier-bg" />
+            <text x="${pillX + pillWidth / 2}" y="19" text-anchor="middle" class="ghf-tier-text" data-testid="ghfind-tier">${encodeHTML(data.tier)}</text>
           `
           : ""
       }
-      ${
-        data.rankSummary
-          ? `<text x="${rankX}" y="41" class="ghf-meta" data-testid="ghfind-rank">${encodeHTML(data.rankSummary)}</text>`
-          : ""
-      }
+      <text x="25" y="46" class="ghf-meta" data-testid="ghfind-rank">${encodeHTML(rankParts.join(" · "))}</text>
+      ${renderSegmentedBars({
+        dimensions: data.dimensions,
+        lang,
+        startX: 25,
+        startY: 75,
+        colStride,
+        rowGap: 21,
+        labelWidth: segLabelWidth,
+        segWidth,
+        segGap: 3,
+      })}
     </g>
-
-    <line x1="25" y1="62" x2="${width - 25}" y2="62" class="ghf-divider" stroke-width="1" />
-
-    ${renderDimensionsGrid({
-      dimensions: data.dimensions,
-      lang,
-      startX: 25,
-      startY: 82,
-      colStride: colWidth + colGap,
-      rowGap: 20,
-      labelWidth,
-      barWidth,
-    })}
   `;
 };
 
@@ -500,7 +595,6 @@ const renderGhfindCard = (
     locale,
     hide_title = false,
     hide_border = false,
-    hide_languages = false,
     border_radius,
     disable_animations = false,
     ...colorOptions
@@ -549,7 +643,13 @@ const renderGhfindCard = (
 
   card.setAccessibilityLabel({
     title: `${card.title}, Lv.${data.score}`,
-    desc: [bio, data.tier, data.rankSummary].filter(Boolean).join(" · "),
+    desc: [
+      data.tier,
+      data.rankSummary,
+      data.prStats ? `${data.prStats.mergedPrCount} merged PRs` : "",
+    ]
+      .filter(Boolean)
+      .join(" · "),
   });
 
   const body =
@@ -559,7 +659,6 @@ const renderGhfindCard = (
           lang,
           bio,
           hideTitle: hide_title,
-          hideLanguages: hide_languages,
         })
       : renderCompactBody(data, {
           width,

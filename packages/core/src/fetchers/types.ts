@@ -149,6 +149,19 @@ export interface GhfindDimension {
   grade: string;
 }
 
+export interface GhfindImpactRepo {
+  repo: string;
+  stars: number;
+  prs: number;
+}
+
+export interface GhfindPrStats {
+  mergedPrCount: number;
+  popularRepoPrCount: number;
+  coreCodePercent: number | null;
+  highStarRepos: Array<GhfindImpactRepo>;
+}
+
 export interface GhfindData {
   username: string;
   displayName: string;
@@ -158,5 +171,6 @@ export interface GhfindData {
   rankSummary: string;
   languages: Array<string>;
   dimensions: Array<GhfindDimension>;
+  prStats: GhfindPrStats | undefined;
   source: "api" | "svg";
 }

@@ -7,6 +7,8 @@ import type {
   GhfindData,
   GhfindDimension,
   GhfindDimensionKey,
+  GhfindImpactRepo,
+  GhfindPrStats,
 } from "./types.js";
 
 const GHFIND_BASE_URL = "https://ghfind.com";
@@ -289,7 +291,110 @@ const parseGhfindRadarSvg = (
     rankSummary,
     languages,
     dimensions,
+    prStats: undefined,
     source: "svg",
+  };
+};
+
+interface GhfindScanImpactRepoRaw {
+  repo?: unknown;
+  stars?: unknown;
+  prs?: unknown;
+}
+
+interface GhfindScanJsonPayload {
+  metrics?: {
+    username?: unknown;
+    merged_pr_count?: unknown;
+    impact_pr_count?: unknown;
+    core_impact_pr_count?: unknown;
+    impact_repos?: unknown;
+  };
+  impact_repos?: unknown;
+}
+
+/**
+ * Parses PR impact statistics from `GET /api/scan?username={username}`.
+ *
+ * @param payload Raw JSON payload from `/api/scan`.
+ * @param username GitHub login (used to exclude self-owned repositories).
+ * @returns Parsed {@link GhfindPrStats}, or `null` if unavailable.
+ */
+const parseGhfindScanPrStats = (
+  payload: unknown,
+  username: string,
+): GhfindPrStats | null => {
+  if (!payload || typeof payload !== "object") {
+    return null;
+  }
+  const data = payload as GhfindScanJsonPayload;
+  const metrics = data.metrics;
+  if (!metrics || typeof metrics !== "object") {
+    return null;
+  }
+
+  const mergedRaw = Number(metrics.merged_pr_count);
+  if (!Number.isFinite(mergedRaw) || mergedRaw < 0) {
+    return null;
+  }
+
+  const mergedPrCount = Math.round(mergedRaw);
+  const popularRaw = Number(metrics.impact_pr_count);
+  const popularRepoPrCount =
+    Number.isFinite(popularRaw) && popularRaw >= 0 ? Math.round(popularRaw) : 0;
+
+  const coreRaw = Number(metrics.core_impact_pr_count);
+  const coreCodePercent =
+    popularRepoPrCount > 0 && Number.isFinite(coreRaw) && coreRaw >= 0
+      ? Math.round(clampValue((coreRaw / popularRepoPrCount) * 100, 0, 100))
+      : null;
+
+  const rawRepos = Array.isArray(data.impact_repos)
+    ? data.impact_repos
+    : Array.isArray(metrics.impact_repos)
+      ? metrics.impact_repos
+      : [];
+
+  const ownerPrefix = `${(typeof metrics.username === "string" &&
+  metrics.username
+    ? metrics.username
+    : username
+  ).toLowerCase()}/`;
+
+  const seen = new Set<string>();
+  const highStarRepos: Array<GhfindImpactRepo> = [];
+  for (const item of rawRepos) {
+    if (!item || typeof item !== "object") {
+      continue;
+    }
+    const raw = item as GhfindScanImpactRepoRaw;
+    if (typeof raw.repo !== "string" || !raw.repo.includes("/")) {
+      continue;
+    }
+    const stars = Number(raw.stars);
+    const prs = Number(raw.prs);
+    if (!Number.isFinite(stars) || !Number.isFinite(prs) || prs <= 0) {
+      continue;
+    }
+    const lowered = raw.repo.toLowerCase();
+    if (lowered.startsWith(ownerPrefix) || seen.has(lowered)) {
+      continue;
+    }
+    seen.add(lowered);
+    highStarRepos.push({
+      repo: raw.repo,
+      stars: Math.round(stars),
+      prs: Math.round(prs),
+    });
+  }
+
+  highStarRepos.sort((a, b) => b.stars - a.stars);
+
+  return {
+    mergedPrCount,
+    popularRepoPrCount,
+    coreCodePercent,
+    highStarRepos: highStarRepos.slice(0, 3),
   };
 };
 
@@ -415,8 +520,46 @@ const parseGhfindScoreJson = (
     rankSummary: rankParts.join(" · "),
     languages,
     dimensions,
+    prStats: undefined,
     source: "api",
   };
+};
+
+/**
+ * Best-effort fetch of PR impact statistics from `/api/scan?username={username}`.
+ *
+ * @param baseUrl Normalized ghfind base URL.
+ * @param username GitHub username.
+ * @param apiKey Optional Bearer API key.
+ * @returns Parsed PR stats, or `undefined` if unavailable/rate-limited.
+ */
+const fetchGhfindPrStats = async (
+  baseUrl: string,
+  username: string,
+  apiKey?: string,
+): Promise<GhfindPrStats | undefined> => {
+  try {
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+    };
+    if (apiKey) {
+      headers["Authorization"] = `Bearer ${apiKey}`;
+    }
+    const response = await axios.get<unknown>(
+      `${baseUrl}/api/scan?username=${encodeURIComponent(username)}`,
+      {
+        headers,
+        timeout: REQUEST_TIMEOUT_MS,
+        validateStatus: () => true,
+      },
+    );
+    if (response.status >= 200 && response.status < 300) {
+      return parseGhfindScanPrStats(response.data, username) ?? undefined;
+    }
+  } catch {
+    // Non-fatal: card still renders score & dimensions cleanly without PR stats.
+  }
+  return undefined;
 };
 
 /**
@@ -450,6 +593,8 @@ const fetchGhfindStats = async ({
   const encodedUser = encodeURIComponent(username);
   const apiKey = process.env["GHFIND_API_KEY"]?.trim();
 
+  const prStatsPromise = fetchGhfindPrStats(baseUrl, username, apiKey);
+
   // Channel 1: JSON score API (preferred when unchallenged or authenticated)
   try {
     const headers: Record<string, string> = {
@@ -477,7 +622,8 @@ const fetchGhfindStats = async ({
     if (response.status >= 200 && response.status < 300) {
       const parsed = parseGhfindScoreJson(response.data, username, lang);
       if (parsed) {
-        return parsed;
+        const prStats = await prStatsPromise;
+        return { ...parsed, prStats };
       }
     }
   } catch (err) {
@@ -489,15 +635,21 @@ const fetchGhfindStats = async ({
 
   // Channel 2: Edge-cached mini radar SVG (always bypasses CF challenge for GitHub Camo)
   try {
-    const response = await axios.get<string>(
-      `${baseUrl}/api/card/mini/${encodedUser}?variant=radar&theme=dark&lang=${lang}`,
-      {
-        responseType: "text",
-        timeout: REQUEST_TIMEOUT_MS,
-      },
-    );
+    const [response, prStats] = await Promise.all([
+      axios.get<string>(
+        `${baseUrl}/api/card/mini/${encodedUser}?variant=radar&theme=dark&lang=${lang}`,
+        {
+          responseType: "text",
+          timeout: REQUEST_TIMEOUT_MS,
+        },
+      ),
+      prStatsPromise,
+    ]);
 
-    return parseGhfindRadarSvg(response.data, username);
+    return {
+      ...parseGhfindRadarSvg(response.data, username),
+      prStats,
+    };
   } catch (err) {
     if (err instanceof CustomError) {
       throw err;
@@ -513,5 +665,6 @@ export {
   fetchGhfindStats,
   normalizeGhfindLang,
   parseGhfindRadarSvg,
+  parseGhfindScanPrStats,
   parseGhfindScoreJson,
 };
