@@ -59,8 +59,9 @@ Vercel cache. GitHub's image proxy and upstream services may add delay.
 The optional public file `main:data/snapshot.json` in the matching profile repository
 supplies the previous 13 UTC days and fallback values. Its `username` must match
 the request. Each `history` entry contains a `date` (YYYY-MM-DD) and cumulative
-`stars`, `commits` and `tokens` counts. Missing readings stay missing. The
-overview and token cards expose unrounded values in `data-total` for archiving.
+`stars`, `commits` and `tokens` labels. For higher precision, save the unrounded
+`data-total` values from the overview and token cards under the same keys in
+an optional `counts` object. The chart prefers these numbers when present.
 
 ### Standard cards
 

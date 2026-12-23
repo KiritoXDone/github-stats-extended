@@ -87,7 +87,7 @@ describe("activity card", () => {
       ).toBe("7.1k");
       expect(
         doc.querySelector('[data-testid="activity-tokens"]')?.textContent,
-      ).toBe("44.5B");
+      ).toBe("44.46B");
       expect(doc.querySelector("title")?.textContent).toContain(
         "Stars 3,277 · Commits 7,093 · Agent tokens 44,461,543,193",
       );
@@ -100,7 +100,7 @@ describe("activity card", () => {
     },
   );
 
-  it("keeps one decimal on scaled counts, including trailing zeros", async () => {
+  it("omits trailing zeros on whole thousands and millions", async () => {
     profile().reply(404);
     github.mockResolvedValueOnce({ totalStars: 999, totalCommits: 7000 });
     usage().reply(200, {
@@ -109,8 +109,8 @@ describe("activity card", () => {
     });
     const { content } = await activity({ username });
     expect(content).toContain(">999</text>");
-    expect(content).toContain(">7.0k</text>");
-    expect(content).toContain(">2.0M</text>");
+    expect(content).toContain(">7k</text>");
+    expect(content).toContain(">2M</text>");
   });
 
   it("shows the overview grade and ghfind level without a PR scan or tokens request", async () => {
@@ -138,7 +138,7 @@ describe("activity card", () => {
     usage().reply(503);
     const result = await activity({ username });
     expect(result.status).toBe("error - temporary");
-    expect(result.content).toContain("3,277");
+    expect(result.content).toContain(">3.3k</text>");
     expect(result.content).toContain("41.2B");
     const doc = new DOMParser().parseFromString(
       result.content,
@@ -209,6 +209,7 @@ describe("activity card", () => {
             stars: "3.1k",
             commits: "1,234",
             tokens: "1.23B",
+            counts: { stars: 3119, tokens: 1_231_234_567 },
           },
           { date: "2026-12-22", stars: 0, commits: "bad", tokens: -5 },
         ],
@@ -219,7 +220,7 @@ describe("activity card", () => {
     expect(snapshot?.rank).toBeUndefined();
     expect(snapshot?.level).toBeUndefined();
     expect(snapshot?.history).toEqual([
-      { day: 0, stars: 3100, commits: 1234, tokens: 1_230_000_000 },
+      { day: 0, stars: 3119, commits: 1234, tokens: 1_231_234_567 },
       { day: 12, stars: 0, commits: undefined, tokens: undefined },
     ]);
   });

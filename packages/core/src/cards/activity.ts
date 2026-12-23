@@ -1,6 +1,9 @@
+import { kFormatter } from "../common/fmt.js";
 import { encodeHTML } from "../common/html.js";
 import { WINDOW_DAYS } from "../fetchers/activity.js";
 import type { ActivityTotals, DailyTotals } from "../fetchers/activity.js";
+
+import { formatCompactTokens } from "./tokens.js";
 
 const FONT =
   "-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Helvetica Neue', 'Segoe UI', system-ui, sans-serif";
@@ -14,19 +17,6 @@ const metrics = [
   ["commits", "Commits"],
   ["tokens", "Agent tokens"],
 ] as const;
-
-// Only the visible labels are rounded. Keep raw values for paths and titles.
-const compactCount = new Intl.NumberFormat("en-US", {
-  notation: "compact",
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-});
-const formatCount = (n: number | undefined) => {
-  if (n === undefined) {
-    return "—";
-  }
-  return n < 1000 ? String(n) : compactCount.format(n).replace(/K$/, "k");
-};
 
 const sparkline = (
   history: Array<DailyTotals>,
@@ -86,7 +76,14 @@ export const renderActivityCard = (
     .join(" · ");
   const columns = metrics
     .map(([key, label], i) => {
-      const value = formatCount(totals[key]);
+      // Match the original overview and tokens cards without rounding the series.
+      const n = totals[key];
+      const value =
+        n === undefined
+          ? "—"
+          : key === "tokens"
+            ? formatCompactTokens(n)
+            : String(kFormatter(n));
       const size = Math.min(
         compact ? 30 : 34,
         Math.floor((compact ? 122 : 139) / (0.61 * value.length)),

@@ -20,6 +20,7 @@ interface Snapshot {
     stars?: unknown;
     commits?: unknown;
     tokens?: unknown;
+    counts?: Partial<ActivityTotals>;
   } | null>;
   overview?: {
     rankLevel?: unknown;
@@ -88,9 +89,9 @@ export const parseActivitySnapshot = (
       }
       rows.set(day, {
         day,
-        stars: count(row.stars),
-        commits: count(row.commits),
-        tokens: count(row.tokens),
+        stars: count(row.counts?.stars) ?? count(row.stars),
+        commits: count(row.counts?.commits) ?? count(row.commits),
+        tokens: count(row.counts?.tokens) ?? count(row.tokens),
       });
     }
   }
