@@ -61,6 +61,11 @@ describe("renderOverviewCard and overview API", () => {
     expect(
       queryByTestId(document.body, "overview-stat-commits")?.textContent,
     ).toContain("1.8k");
+    expect(
+      queryByTestId(document.body, "overview-stat-commits")?.getAttribute(
+        "data-total",
+      ),
+    ).toBe("1842");
     expect(queryByTestId(document.body, "overview-rank")?.textContent).toBe(
       "A+",
     );

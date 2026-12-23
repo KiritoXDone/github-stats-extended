@@ -112,6 +112,9 @@ describe("renderTokensCard and tokens API", () => {
     expect(queryByTestId(document.body, "tokens-total")?.textContent).toBe(
       "482.6M",
     );
+    expect(
+      queryByTestId(document.body, "tokens-total")?.getAttribute("data-total"),
+    ).toBe("482600000");
     expect(queryByTestId(document.body, "tokens-cost")?.textContent).toBe(
       "$1,240.50",
     );

@@ -1,4 +1,5 @@
 import {
+  activity,
   api,
   ghfind,
   gist,
@@ -20,6 +21,7 @@ import { default as wakatimeProxy } from "./api/wakatime-proxy.js";
 import { guardAccess } from "./src/common/access.js";
 import {
   CACHE_TTL,
+  DURATIONS,
   resolveCacheSeconds,
   setCacheHeaders,
   setErrorCacheHeaders,
@@ -224,6 +226,27 @@ export default async (req, res) => {
         await storeRequest(req);
       }
       break;
+    case "/api/activity": {
+      result = getGuardResult(req.query, "username", req.query.username);
+      if (!result) {
+        const userPat = await getUserPat(req.query.username);
+        result = await activity(req.query, userPat);
+      }
+      // Cache only at Vercel. Keep the global CACHE_SECONDS override and
+      // stale-while-revalidate policy of the other cards out of this route.
+      const ttl =
+        result.status === "success"
+          ? DURATIONS.FIVE_MINUTES
+          : DURATIONS.ONE_MINUTE;
+      res.setHeader("Cache-Control", "no-cache, max-age=0, must-revalidate");
+      res.setHeader("Vercel-CDN-Cache-Control", `public, s-maxage=${ttl}`);
+      res.setHeader("Content-Type", "image/svg+xml");
+      res.end(result.content);
+      if (result.status !== "error - permanent") {
+        await storeRequest(req);
+      }
+      break;
+    }
     case "/api/overview": {
       result = getGuardResult(req.query, "username", req.query.username);
       if (!result) {

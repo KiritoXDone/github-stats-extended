@@ -766,4 +766,34 @@ const fetchStats = async (
   return stats;
 };
 
-export { fetchStats, fetchRepoUserStats };
+/** Shared by the overview and activity cards so their totals and ranks agree. */
+const fetchOverviewStats = (
+  username: string,
+  allCommits: boolean | undefined,
+  excludedRepos: Array<string>,
+  affiliations: Array<string>,
+  pat: string | null,
+) =>
+  fetchStats(
+    username,
+    allCommits,
+    excludedRepos,
+    false,
+    false,
+    false,
+    undefined,
+    [],
+    [],
+    false,
+    false,
+    false,
+    false,
+    false,
+    affiliations,
+    false,
+    false,
+    false,
+    pat,
+  );
+
+export { fetchStats, fetchRepoUserStats, fetchOverviewStats };

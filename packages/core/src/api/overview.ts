@@ -8,7 +8,7 @@ import {
 } from "../common/error.js";
 import { parseArray, parseBoolean } from "../common/ops.js";
 import { renderError } from "../common/render.js";
-import { fetchStats } from "../fetchers/stats.js";
+import { fetchOverviewStats } from "../fetchers/stats.js";
 import { fetchTopLanguages } from "../fetchers/top-languages.js";
 
 import type { ApiResult } from "./api-result.js";
@@ -130,25 +130,11 @@ export default async (
     const login = username ?? "";
 
     const [stats, topLangs] = await Promise.all([
-      fetchStats(
+      fetchOverviewStats(
         login,
         parseBoolean(include_all_commits),
         excludedRepos,
-        false,
-        false,
-        false,
-        undefined,
-        [],
-        [],
-        false,
-        false,
-        false,
-        false,
-        false,
         affiliations,
-        false,
-        false,
-        false,
         pat,
       ),
       fetchTopLanguages(login, excludedRepos, 1, 0, affiliations, pat),

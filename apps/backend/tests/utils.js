@@ -304,6 +304,7 @@ export function mockCore() {
     fetchWakatimeStats: vi.fn(),
     retryer: vi.fn(),
     dateDiff: vi.fn(),
+    activity: vi.fn(),
     api: vi.fn(),
     ghfind: vi.fn(),
     gist: vi.fn(),

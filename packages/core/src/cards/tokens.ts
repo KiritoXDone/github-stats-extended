@@ -373,7 +373,7 @@ const renderWideBody = (
   return `
     ${attribution}
     <g data-testid="tokens-summary-section">
-      <text x="25" y="26" class="tok-hero-value" data-testid="tokens-total">${encodeHTML(totalStr)}</text>
+      <text x="25" y="26" class="tok-hero-value" data-testid="tokens-total" data-total="${data.totalTokens}">${encodeHTML(totalStr)}</text>
       <text x="${unitX}" y="26" class="tok-hero-unit">tokens</text>
       ${
         rankLabel
@@ -467,7 +467,7 @@ const renderCompactBody = (
   return `
     ${attribution}
     <g data-testid="tokens-summary-section">
-      <text x="25" y="26" class="tok-hero-value" data-testid="tokens-total">${encodeHTML(totalStr)}</text>
+      <text x="25" y="26" class="tok-hero-value" data-testid="tokens-total" data-total="${data.totalTokens}">${encodeHTML(totalStr)}</text>
       <text x="${unitX}" y="26" class="tok-hero-unit">tokens</text>
       ${
         rankLabel
@@ -589,4 +589,4 @@ const renderTokensCard = (
   return card.render(body);
 };
 
-export { renderTokensCard };
+export { formatCompactTokens, renderTokensCard };

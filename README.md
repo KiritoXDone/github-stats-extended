@@ -47,6 +47,23 @@ GitHub-Stats-Extended aims to be fully compatible with github-readme-stats. For 
 
 ## Card Types
 
+### Profile activity on this fork
+
+Use `/api/activity?username=octocat` for stars, all-time commits and agent tokens.
+Add `&view=badges` to show the overview rank and ghfind level under a profile title.
+Both views accept `theme=light|dark` and `layout=wide|compact`.
+
+The GitHub totals include personal, organization and collaborator repositories.
+The card uses the latest GitHub, tokens.ci and ghfind readings, with a five-minute
+Vercel cache. GitHub's image proxy and upstream services may add delay.
+The optional public file `main:data/snapshot.json` in the matching profile repository
+supplies the previous 13 UTC days and fallback values. Its `username` must match
+the request. Each `history` entry contains a `date` (YYYY-MM-DD) and cumulative
+`stars`, `commits` and `tokens` counts. Missing readings stay missing. The
+overview and token cards expose unrounded values in `data-total` for archiving.
+
+### Standard cards
+
 - Show your GitHub statistics:
 
   <picture>

@@ -157,31 +157,31 @@ const renderStatsPane = (
       id: "stars",
       icon: icons.star,
       label: "Total Stars",
-      value: String(kFormatter(stats.totalStars)),
+      value: stats.totalStars,
     },
     {
       id: "commits",
       icon: icons.commits,
       label: "Total Commits",
-      value: String(kFormatter(stats.totalCommits)),
+      value: stats.totalCommits,
     },
     {
       id: "prs",
       icon: icons.prs,
       label: "Total PRs",
-      value: String(kFormatter(stats.totalPRs)),
+      value: stats.totalPRs,
     },
     {
       id: "issues",
       icon: icons.issues,
       label: "Total Issues",
-      value: String(kFormatter(stats.totalIssues)),
+      value: stats.totalIssues,
     },
     {
       id: "contribs",
       icon: icons.contribs,
       label: "Contributed To",
-      value: String(kFormatter(stats.contributedTo)),
+      value: stats.contributedTo,
     },
   ];
 
@@ -191,12 +191,12 @@ const renderStatsPane = (
     .map((item, idx) => {
       const y = 14 + idx * 23;
       return `
-        <g data-testid="overview-stat-${item.id}">
+        <g data-testid="overview-stat-${item.id}" data-total="${item.value}">
           <svg x="25" y="${y - 11}" width="13.5" height="13.5" viewBox="0 0 16 16" class="ov-icon">
             ${item.icon}
           </svg>
           <text x="46" y="${y}" class="ov-stat-label">${item.label}</text>
-          <text x="${valX}" y="${y}" text-anchor="end" class="ov-stat-val">${encodeHTML(item.value)}</text>
+          <text x="${valX}" y="${y}" text-anchor="end" class="ov-stat-val">${kFormatter(item.value)}</text>
         </g>
       `;
     })

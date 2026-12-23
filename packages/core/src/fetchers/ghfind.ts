@@ -572,16 +572,19 @@ const fetchGhfindPrStats = async (
  * @param props Fetcher arguments.
  * @param props.username GitHub username.
  * @param props.locale Optional locale (`en` or `zh`).
+ * @param props.includePrStats Skip the scan request for cards that only show a level.
  * @param props.apiDomain Optional ghfind base URL override (defaults to `https://ghfind.com`).
  * @returns Normalized {@link GhfindData}.
  */
 const fetchGhfindStats = async ({
   username,
   locale,
+  includePrStats = true,
   apiDomain = GHFIND_BASE_URL,
 }: {
   username: string;
   locale?: string | undefined;
+  includePrStats?: boolean;
   apiDomain?: string | undefined;
 }): Promise<GhfindData> => {
   if (!username) {
@@ -593,7 +596,9 @@ const fetchGhfindStats = async ({
   const encodedUser = encodeURIComponent(username);
   const apiKey = process.env["GHFIND_API_KEY"]?.trim();
 
-  const prStatsPromise = fetchGhfindPrStats(baseUrl, username, apiKey);
+  const prStatsPromise = includePrStats
+    ? fetchGhfindPrStats(baseUrl, username, apiKey)
+    : Promise.resolve(undefined);
 
   // Channel 1: JSON score API (preferred when unchallenged or authenticated)
   try {
