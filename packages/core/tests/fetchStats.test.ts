@@ -5,7 +5,7 @@ import { calculateRank } from "../src/calculateRank.js";
 import { loadConfigFromEnv } from "../src/common/config.js";
 import { isBrowser } from "../src/common/env.js";
 import type { GraphQLResponse } from "../src/common/http.js";
-import { fetchStats } from "../src/fetchers/stats.js";
+import { fetchOverviewStats, fetchStats } from "../src/fetchers/stats.js";
 import type { StatsData } from "../src/fetchers/types.js";
 import type { ContributionsQuery } from "../src/graphql/contributionsDocument.js";
 import type {
@@ -352,6 +352,43 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+describe("profile overview requests", () => {
+  const load = (pat: string | null = null, roles = ["OWNER"]) =>
+    fetchOverviewStats("anuraghazra", true, [], roles, pat);
+  const search = () =>
+    nock("https://api.github.com").get(
+      "/search/commits?per_page=1&q=author:anuraghazra",
+    );
+
+  it("shares a burst across card layouts and refreshes after 30 seconds", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    try {
+      search().reply(200, { total_count: 1234 });
+      const request = load();
+      expect(load()).toBe(request);
+      expect((await request).totalCommits).toBe(1234);
+      expect(load()).toBe(request);
+      clock.mockReturnValue(1_030_000);
+      search().reply(200, { total_count: 1235 });
+      expect((await load()).totalCommits).toBe(1235);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("never reuses a failed, user-authorized or differently scoped search", async () => {
+    search().reply(403, { message: "rate limited" });
+    await expect(load()).rejects.toThrow();
+    search().reply(200, { total_count: 1234 });
+    expect((await load()).totalCommits).toBe(1234);
+    search().reply(200, { total_count: 2000 });
+    expect((await load("personal")).totalCommits).toBe(2000);
+    expect((await load()).totalCommits).toBe(1234);
+    search().reply(200, { total_count: 1236 });
+    expect((await load(null, ["COLLABORATOR"])).totalCommits).toBe(1236);
+  });
 });
 
 describe("Test fetchStats", () => {

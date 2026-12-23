@@ -766,6 +766,17 @@ const fetchStats = async (
   return stats;
 };
 
+// A single profile view can request the rank and totals together. Share that
+// burst of commit searches without retaining a cache of users or their PATs.
+let recentOverview:
+  | {
+      key: string;
+      config: ReturnType<typeof getConfig>;
+      expires: number;
+      request: Promise<StatsData>;
+    }
+  | undefined;
+
 /** Shared by the overview and activity cards so their totals and ranks agree. */
 const fetchOverviewStats = (
   username: string,
@@ -773,8 +784,20 @@ const fetchOverviewStats = (
   excludedRepos: Array<string>,
   affiliations: Array<string>,
   pat: string | null,
-) =>
-  fetchStats(
+) => {
+  const shared =
+    !isBrowser() && pat === null && allCommits && !excludedRepos.length;
+  const key = JSON.stringify([username, affiliations]);
+  const now = Date.now();
+  if (
+    shared &&
+    recentOverview?.key === key &&
+    recentOverview.config === getConfig() &&
+    recentOverview.expires > now
+  ) {
+    return recentOverview.request;
+  }
+  const request = fetchStats(
     username,
     allCommits,
     excludedRepos,
@@ -795,5 +818,20 @@ const fetchOverviewStats = (
     false,
     pat,
   );
+  if (shared) {
+    recentOverview = {
+      key,
+      config: getConfig(),
+      expires: now + 30_000,
+      request,
+    };
+    void request.catch(() => {
+      if (recentOverview?.request === request) {
+        recentOverview = undefined;
+      }
+    });
+  }
+  return request;
+};
 
 export { fetchStats, fetchRepoUserStats, fetchOverviewStats };
