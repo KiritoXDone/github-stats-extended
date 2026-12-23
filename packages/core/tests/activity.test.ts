@@ -81,13 +81,16 @@ describe("activity card", () => {
       );
       expect(
         doc.querySelector('[data-testid="activity-stars"]')?.textContent,
-      ).toBe("3,277");
+      ).toBe("3.3k");
       expect(
         doc.querySelector('[data-testid="activity-commits"]')?.textContent,
-      ).toBe("7,093");
+      ).toBe("7.1k");
       expect(
         doc.querySelector('[data-testid="activity-tokens"]')?.textContent,
-      ).toBe("44.46B");
+      ).toBe("44.5B");
+      expect(doc.querySelector("title")?.textContent).toContain(
+        "Stars 3,277 · Commits 7,093 · Agent tokens 44,461,543,193",
+      );
       expect(doc.querySelectorAll("circle")).toHaveLength(3);
       for (const path of doc.querySelectorAll("path[stroke-linejoin]")) {
         expect(path.getAttribute("d")?.match(/L/g)).toHaveLength(2);
@@ -96,6 +99,19 @@ describe("activity card", () => {
       expect(result.content).not.toMatch(/NaN|undefined|Infinity|user-pat/);
     },
   );
+
+  it("keeps one decimal on scaled counts, including trailing zeros", async () => {
+    profile().reply(404);
+    github.mockResolvedValueOnce({ totalStars: 999, totalCommits: 7000 });
+    usage().reply(200, {
+      user: { username },
+      stats: { totalTokens: 2_000_000 },
+    });
+    const { content } = await activity({ username });
+    expect(content).toContain(">999</text>");
+    expect(content).toContain(">7.0k</text>");
+    expect(content).toContain(">2.0M</text>");
+  });
 
   it("shows the overview grade and ghfind level without a PR scan or tokens request", async () => {
     profile().reply(200, archive);

@@ -589,4 +589,4 @@ const renderTokensCard = (
   return card.render(body);
 };
 
-export { formatCompactTokens, renderTokensCard };
+export { renderTokensCard };
